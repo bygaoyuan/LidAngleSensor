@@ -8,21 +8,13 @@ jobs:
   compile:
     runs-on: macos-26-intel
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - label: upstream
-            revision: 8e023cefd1b707c008b876e203c6d3b540110915
-          - label: feature
-            revision: aca246824e45fcb9d056963bc4e449d8d78e603e
-    name: ${{ matrix.label }} (Xcode 26)
+    name: PR 71 Release (Xcode 26)
     steps:
       - uses: actions/checkout@v6
         with:
-          ref: ${{ matrix.revision }}
+          ref: aca246824e45fcb9d056963bc4e449d8d78e603e
           persist-credentials: false
-      - name: Build Debug and Release
+      - name: Build Release
         shell: bash
         run: |
           set -euo pipefail
@@ -36,19 +28,17 @@ jobs:
           echo "$version"
           [[ "$version" == "Xcode 26."* ]]
           git rev-parse HEAD
-          for config in Debug Release; do
-            xcodebuild -project LidAngleSensor.xcodeproj -target LidAngleSensor \
+          config=Release
+          xcodebuild -project LidAngleSensor.xcodeproj -target LidAngleSensor \
               -configuration "$config" -sdk macosx ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
-              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
-          done
+              CONFIGURATION_BUILD_DIR="$PWD/build/Release" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
       - name: Package PR 71 for Apple Silicon
-        if: matrix.label == 'feature'
         shell: bash
         run: |
           set -euo pipefail
           app=build/Release/LidAngleSensor.app
           test -s "$app/Contents/Resources/CREAK_LOOP.wav"
-          lipo -verify_arch arm64 "$app/Contents/MacOS/LidAngleSensor"
+          lipo "$app/Contents/MacOS/LidAngleSensor" -verify_arch arm64
           codesign --force --sign - --timestamp=none "$app"
           codesign --verify --strict --deep "$app"
           ditto -c -k --keepParent "$app" LidAngleSensor-arm64.zip
@@ -59,7 +49,6 @@ jobs:
             cat SHA256SUMS
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
-        if: matrix.label == 'feature'
         with:
           name: LidAngleSensor-PR71-aca2468-arm64
           path: |
