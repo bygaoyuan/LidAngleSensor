@@ -1,0 +1,42 @@
+name: Compare lid sensor builds
+on:
+  push:
+    branches: [ci/67-xcode]
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: macos-26
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: upstream
+            revision: 8e023cefd1b707c008b876e203c6d3b540110915
+          - label: feature
+            revision: aca246824e45fcb9d056963bc4e449d8d78e603e
+    name: ${{ matrix.label }} (Xcode 26)
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.revision }}
+          persist-credentials: false
+      - name: Build Debug and Release
+        shell: bash
+        run: |
+          set -euo pipefail
+          for app in /Applications/Xcode_26.4.1.app /Applications/Xcode_26.4.app /Applications/Xcode_26*.app; do
+            if [[ -d "$app" ]]; then
+              export DEVELOPER_DIR="$app/Contents/Developer"
+              break
+            fi
+          done
+          xcodebuild -version
+          xcodebuild -version | grep -q '^Xcode 26\.'
+          git rev-parse HEAD
+          for config in Debug Release; do
+            xcodebuild -project LidAngleSensor.xcodeproj -target LidAngleSensor \
+              -configuration "$config" -sdk macosx ARCHS=arm64 \
+              CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+          done
