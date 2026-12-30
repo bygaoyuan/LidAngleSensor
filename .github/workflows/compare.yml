@@ -18,7 +18,7 @@ jobs:
             revision: aca246824e45fcb9d056963bc4e449d8d78e603e
     name: ${{ matrix.label }} (Xcode 26)
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           ref: ${{ matrix.revision }}
           persist-credentials: false
@@ -32,8 +32,9 @@ jobs:
               break
             fi
           done
-          xcodebuild -version
-          xcodebuild -version | grep -q '^Xcode 26\.'
+          version="$(xcodebuild -version)"
+          echo "$version"
+          [[ "$version" == "Xcode 26."* ]]
           git rev-parse HEAD
           for config in Debug Release; do
             xcodebuild -project LidAngleSensor.xcodeproj -target LidAngleSensor \
